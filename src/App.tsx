@@ -191,7 +191,8 @@ export default function App() {
 
         const mediaBase64 = await blobToBase64(uploadBlob);
 
-        const response = await fetch('/api/analyze', {
+        const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+        const response = await fetch(`${apiBaseUrl || ''}/api/analyze`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
