@@ -155,6 +155,38 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function wrapCaptionText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+
+  if (lines.length <= maxLines) return lines;
+  const visible = lines.slice(0, maxLines);
+  let last = `${visible[maxLines - 1]}…`;
+  while (last.length > 1 && ctx.measureText(last).width > maxWidth) {
+    last = `${last.slice(0, -2)}…`;
+  }
+  visible[maxLines - 1] = last;
+  return visible;
+}
+
 export function drawAnnotationMarkers(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -263,11 +295,22 @@ export async function downloadAnnotatedImage(
   URL.revokeObjectURL(url);
 }
 
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function exportAnnotatedVideo(
   videoSrc: string,
   errors: ArcheryErrorItem[],
   onProgress: (percent: number) => void
-): Promise<void> {
+): Promise<Blob> {
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
     throw new Error('متصفحك لا يدعم تصدير الفيديو المباشر حالياً.');
   }
@@ -328,24 +371,42 @@ export async function exportAnnotatedVideo(
     if (active.length > 0) {
       drawAnnotationMarkers(ctx, width, height, active, map);
 
-      // Clean bottom caption bar describing the active mistake
       const first = active[0];
-      const barH = Math.max(46, Math.round(height * 0.1));
+      const fontSize = Math.max(11, Math.min(20, Math.round(height * 0.028)));
+      const lineHeight = Math.round(fontSize * 1.4);
+      const padding = Math.max(7, Math.round(fontSize * 0.65));
+      const maxTextWidth = Math.max(1, width - padding * 2 - 16);
+      ctx.font = `700 ${fontSize}px Cairo, Tajawal, sans-serif`;
+      const titleLines = wrapCaptionText(
+        ctx,
+        `${first.bodyPart}: ${first.title}`,
+        maxTextWidth,
+        1
+      );
+      const descriptionLines = first.description
+        ? wrapCaptionText(ctx, `الشرح: ${first.description}`, maxTextWidth, 2)
+        : [];
+      const correctionLines = first.correction
+        ? wrapCaptionText(ctx, `التصحيح: ${first.correction}`, maxTextWidth, 2)
+        : [];
+      const captionLines = [...titleLines, ...descriptionLines, ...correctionLines];
+      const barH = Math.min(
+        Math.round(height * 0.45),
+        padding * 2 + lineHeight * captionLines.length
+      );
       ctx.save();
       ctx.fillStyle = 'rgba(15, 20, 25, 0.82)';
       ctx.fillRect(0, height - barH, width, barH);
       ctx.fillStyle = SEVERITY_COLORS[first.severity].solid;
       ctx.fillRect(width - 6, height - barH, 6, barH);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 ${Math.max(14, Math.round(height * 0.032))}px Cairo, Tajawal, sans-serif`;
+      ctx.font = `700 ${fontSize}px Cairo, Tajawal, sans-serif`;
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
+      ctx.textBaseline = 'top';
       ctx.direction = 'rtl';
-      ctx.fillText(
-        `${first.bodyPart}: ${first.title}`,
-        width - 18,
-        height - barH / 2
-      );
+      captionLines.forEach((line, index) => {
+        ctx.fillText(line, width - padding - 8, height - barH + padding + index * lineHeight);
+      });
       ctx.restore();
     }
 
@@ -371,13 +432,5 @@ export async function exportAnnotatedVideo(
   onProgress(100);
 
   const outputBlob = await finished;
-  const ext = outputBlob.type.includes('mp4') ? 'mp4' : 'webm';
-  const url = URL.createObjectURL(outputBlob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `archery-form-corrector-annotated-${Date.now()}.${ext}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  return outputBlob;
 }

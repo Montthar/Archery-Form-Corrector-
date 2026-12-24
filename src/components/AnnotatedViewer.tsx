@@ -9,10 +9,12 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Share2,
 } from 'lucide-react';
 import type { ArcheryErrorItem, MediaKind } from '../types/archery';
 import {
   SEVERITY_COLORS,
+  downloadBlob,
   downloadAnnotatedImage,
   exportAnnotatedVideo,
   formatSeconds,
@@ -53,6 +55,7 @@ export const AnnotatedViewer: React.FC<AnnotatedViewerProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [shareMessage, setShareMessage] = useState<string | null>(null);
 
   const errorIndexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -65,6 +68,7 @@ export const AnnotatedViewer: React.FC<AnnotatedViewerProps> = ({
     setCurrentTime(0);
     setIsPlaying(false);
     setExportError(null);
+    setShareMessage(null);
   }, [mediaSrc, errors]);
 
   useEffect(() => {
@@ -186,10 +190,49 @@ export const AnnotatedViewer: React.FC<AnnotatedViewerProps> = ({
         await downloadAnnotatedImage(mediaSrc, errors);
         setExportProgress(100);
       } else {
-        await exportAnnotatedVideo(mediaSrc, errors, (pct) => setExportProgress(pct));
+        const blob = await exportAnnotatedVideo(mediaSrc, errors, (pct) => setExportProgress(pct));
+        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        downloadBlob(blob, `archery-form-corrector-annotated-${Date.now()}.${ext}`);
       }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'تعذر تصدير الملف.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleShareVideo = async () => {
+    if (isExporting || errors.length === 0) return;
+    setExportError(null);
+    setShareMessage(null);
+    setIsExporting(true);
+    setExportProgress(0);
+    try {
+      const blob = await exportAnnotatedVideo(mediaSrc, errors, (pct) => setExportProgress(pct));
+      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+      const file = new File([blob], `archery-form-corrector-annotated-${Date.now()}.${ext}`, {
+        type: blob.type || `video/${ext}`,
+      });
+      const shareData: ShareData = {
+        files: [file],
+        title: 'مقطع الرماية مع شرح الأخطاء',
+        text: 'مقطع الرماية مع إشارات الأخطاء وشرحها وطريقة تصحيحها.',
+      };
+
+      if (
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare(shareData)
+      ) {
+        await navigator.share(shareData);
+        setShareMessage('تم فتح خيارات مشاركة المقطع.');
+      } else {
+        downloadBlob(file, file.name);
+        setShareMessage('المشاركة المباشرة غير مدعومة؛ تم تنزيل المقطع لتشاركه يدوياً.');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setExportError(err instanceof Error ? err.message : 'تعذرت مشاركة المقطع.');
     } finally {
       setIsExporting(false);
     }
@@ -305,20 +348,32 @@ export const AnnotatedViewer: React.FC<AnnotatedViewerProps> = ({
 
         {/* Active error caption bar at bottom of video frame */}
         {!isAnalyzing && mediaKind === 'video' && !isHistoricalOnly && showMarkers && primaryActive && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-center gap-3 rounded-xl bg-[#0F1419]/88 px-3.5 py-2.5 text-white backdrop-blur-md">
+          <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 flex max-h-[45%] items-start gap-3 overflow-y-auto rounded-xl bg-[#0F1419]/90 px-3.5 py-2.5 text-white backdrop-blur-md">
             <span
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold text-white"
               style={{ backgroundColor: SEVERITY_COLORS[primaryActive.severity].solid }}
             >
               {errorIndexMap.get(primaryActive.id) ?? 1}
             </span>
-            <div className="min-w-0 flex-1 text-right">
-              <p className="truncate font-display text-xs font-bold sm:text-sm">
+            <div className="min-w-0 flex-1 space-y-1 text-right">
+              <p className="font-display text-xs font-bold sm:text-sm">
                 {primaryActive.title}
               </p>
-              <p className="truncate text-[11px] text-white/75">
+              <p className="text-[11px] text-white/75">
                 {primaryActive.bodyPart} · {formatSeconds(primaryActive.timestampSec)}
               </p>
+              {primaryActive.description && (
+                <p className="text-[11px] leading-relaxed text-white/90 sm:text-xs">
+                  <span className="font-bold">الشرح: </span>
+                  {primaryActive.description}
+                </p>
+              )}
+              {primaryActive.correction && (
+                <p className="text-[11px] leading-relaxed text-emerald-100 sm:text-xs">
+                  <span className="font-bold">التصحيح: </span>
+                  {primaryActive.correction}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -474,31 +529,54 @@ export const AnnotatedViewer: React.FC<AnnotatedViewerProps> = ({
         </button>
 
         {errors.length > 0 && !isAnalyzing && (
-          <button
-            type="button"
-            onClick={() => void handleExport()}
-            disabled={isExporting}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="tabular-nums">جاري التصدير {exportProgress}%</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                <span>
-                  {mediaKind === 'video' && !isHistoricalOnly
-                    ? 'تحميل فيديو بالإشارات'
-                    : 'حفظ الصورة بالإشارات'}
-                </span>
-              </>
+          <div className="flex flex-wrap gap-2">
+            {mediaKind === 'video' && !isHistoricalOnly && (
+              <button
+                type="button"
+                onClick={() => void handleShareVideo()}
+                disabled={isExporting}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0D7A5F] px-4 text-xs font-bold text-white transition hover:bg-[#09624c] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {isExporting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="tabular-nums">جاري تجهيز المقطع {exportProgress}%</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-4 w-4" />
+                    <span>مشاركة المقطع بالإشارات</span>
+                  </>
+                )}
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              disabled={isExporting}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="tabular-nums">جاري التصدير {exportProgress}%</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  <span>
+                    {mediaKind === 'video' && !isHistoricalOnly
+                      ? 'تحميل فيديو بالإشارات'
+                      : 'حفظ الصورة بالإشارات'}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
         )}
       </div>
 
+      {shareMessage && <p className="text-xs font-medium text-emerald-700">{shareMessage}</p>}
       {exportError && (
         <p className="text-xs font-medium text-red-700">{exportError}</p>
       )}

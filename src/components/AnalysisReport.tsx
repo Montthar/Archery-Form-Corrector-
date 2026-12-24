@@ -232,6 +232,7 @@ export const AnalysisReport: React.FC<AnalysisReportProps> = ({
 
                       {err.description && (
                         <p className="mt-2.5 text-sm leading-relaxed text-slate-700">
+                          <span className="font-bold">الشرح: </span>
                           {err.description}
                         </p>
                       )}
