@@ -16,6 +16,7 @@ import type {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
+const MAX_INLINE_MEDIA_BYTES = 20 * 1024 * 1024;
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -242,7 +243,10 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     }
 
     const cleanedBase64 = body.mediaBase64.replace(/^data:[^;]+;base64,/, '').trim();
-    if (!cleanedBase64 || cleanedBase64.length > 36 * 1024 * 1024) {
+    if (
+      !cleanedBase64 ||
+      cleanedBase64.length > Math.ceil(MAX_INLINE_MEDIA_BYTES / 3) * 4
+    ) {
       res.status(400).json({ error: 'حجم الملف كبير جداً. يرجى اختيار فيديو أقصر أو صورة أصغر.' });
       return;
     }
@@ -259,7 +263,10 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     if (mediaKind === 'image' && !allowedImage.includes(rawMime)) {
       normalizedMime = 'image/jpeg';
     } else if (mediaKind === 'video' && !allowedVideo.includes(rawMime)) {
-      normalizedMime = 'video/mp4';
+      res.status(415).json({
+        error: 'صيغة الفيديو غير مدعومة. استخدم MP4 أو WebM أو MOV.',
+      });
+      return;
     }
 
     const durationSec =
