@@ -9,6 +9,7 @@ import {
   Upload,
   Video,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { AnnotatedViewer } from './components/AnnotatedViewer';
 import { AnalysisReport } from './components/AnalysisReport';
 import { CameraCapture } from './components/CameraCapture';
@@ -42,7 +43,7 @@ import SAMPLE_ARCHER_IMAGE from './assets/images/archery_hero_guide_179810299880
 type AppTab = 'analyze' | 'camera' | 'history';
 
 const STORAGE_KEY = 'rased_alqaws_history_v1';
-const MAX_VIDEO_MB = 22;
+const MAX_VIDEO_MB = 18;
 
 function loadSavedHistory(): SavedSessionRecord[] {
   try {
@@ -191,7 +192,10 @@ export default function App() {
 
         const mediaBase64 = await blobToBase64(uploadBlob);
 
-        const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+        const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '');
+        if (Capacitor.isNativePlatform() && !apiBaseUrl) {
+          throw new Error('عنوان خادم التحليل غير مهيأ في نسخة التطبيق. أعد بناء APK بعد ضبط VITE_API_URL.');
+        }
         const response = await fetch(`${apiBaseUrl || ''}/api/analyze`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -324,7 +328,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F8] text-[#111827] pb-24 md:pb-12">
+    <div className="min-h-dvh bg-[#F6F7F8] text-[#111827] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-[calc(3rem+env(safe-area-inset-bottom))]">
       {/* Hidden shared file input */}
       <input
         ref={fileInputRef}
