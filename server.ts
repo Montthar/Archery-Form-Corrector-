@@ -37,6 +37,11 @@ const ANGLE_CONTEXT: Record<CameraAngle, string> = {
 const ANALYSIS_SCHEMA = {
   type: 'object',
   properties: {
+    bowType: {
+      type: 'string',
+      enum: ['recurve', 'compound', 'traditional'],
+      description: 'نوع القوس الظاهر فعلياً في اللقطة، وليس اختيارات المستخدم.',
+    },
     noArcherDetected: {
       type: 'boolean',
       description: 'true فقط إذا كانت الصورة أو الفيديو لا يحتوي على رامي قوس وسهم واضح.',
@@ -117,7 +122,7 @@ const ANALYSIS_SCHEMA = {
       },
     },
   },
-  required: ['noArcherDetected', 'overallLevel', 'summary', 'strengths', 'errors'],
+  required: ['bowType', 'noArcherDetected', 'overallLevel', 'summary', 'strengths', 'errors'],
 };
 
 const SYSTEM_INSTRUCTION = `أنت مدرب رماية بالقوس والسهم محترف وخبير في الميكانيكا الحيوية (Archery Biomechanics Coach).
@@ -125,6 +130,7 @@ const SYSTEM_INSTRUCTION = `أنت مدرب رماية بالقوس والسهم
 
 القواعد الصارمة:
 1. افحص فقط ما هو ظاهر فعلياً في الصورة أو الفيديو. لا تخترع أخطاء غير مرئية أو غير مدعومة باللقطة.
+1. حدد نوع القوس تلقائياً من الشكل الظاهر وأعده في bowType: القوس المنحني أو المركب أو التقليدي. لا تفترض أنه recurve.
 2. إذا لم يظهر رامي قوس وسهم أو كانت اللقطة مظلمة/بعيدة جداً بحيث لا يمكن تحليل الوضعية، اضبط noArcherDetected = true واكتب رسالة توجيه واضحة في noArcherMessage وأعد مصفوفة errors فارغة.
 3. بالنسبة للإحداثيات (x, y):
    - x من 0 (يسار الإطار تماماً) إلى 100 (يمين الإطار تماماً).
@@ -223,8 +229,10 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     };
 
     const mediaKind: MediaKind = body.mediaKind === 'video' ? 'video' : 'image';
-    const bowType: BowType =
-      body.bowType === 'compound' || body.bowType === 'traditional' ? body.bowType : 'recurve';
+    const requestedBowType: BowType | null =
+      body.bowType === 'compound' || body.bowType === 'traditional' || body.bowType === 'recurve'
+        ? body.bowType
+        : null;
     const cameraAngle: CameraAngle =
       body.cameraAngle === 'front' || body.cameraAngle === 'rear' ? body.cameraAngle : 'side';
 
@@ -262,12 +270,12 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     const promptText =
       mediaKind === 'video'
         ? `حلل مقطع فيديو الرماية بالقوس والسهم التالي.
-نوع القوس: ${BOW_CONTEXT[bowType]}.
+${requestedBowType ? `نوع القوس المعلَن: ${BOW_CONTEXT[requestedBowType]}، لكنه مجرد مرجع؛ حدد النوع الظاهر بنفسك وأعده في bowType.` : 'حدد نوع القوس الظاهر تلقائياً وأعده في bowType.'}
 زاوية الكاميرا: ${ANGLE_CONTEXT[cameraAngle]}.
 ${durationSec ? `المدة الكلية للفيديو: ${durationSec} ثانية.` : ''}
 ضع علامة وإشارة واضحة لكل خطأ مع التوقيت الدقيق (timestampSec) والموقع الدقيق على جسم الرامي أو القوس (x, y من 0 إلى 100)، واكتب شرح الخطأ وطريقة تصحيحه بالعربية.`
         : `حلل صورة الرماية بالقوس والسهم التالية.
-نوع القوس: ${BOW_CONTEXT[bowType]}.
+${requestedBowType ? `نوع القوس المعلَن: ${BOW_CONTEXT[requestedBowType]}، لكنه مجرد مرجع؛ حدد النوع الظاهر بنفسك وأعده في bowType.` : 'حدد نوع القوس الظاهر تلقائياً وأعده في bowType.'}
 زاوية الكاميرا: ${ANGLE_CONTEXT[cameraAngle]}.
 حدد الأخطاء والملاحظات الفنية المرئية مع موقع كل خطأ بدقة على الصورة (x, y من 0 إلى 100)، واكتب شرحاً وتوجيهاً تصحيحياً بالعربية.`;
 
@@ -321,6 +329,13 @@ ${durationSec ? `المدة الكلية للفيديو: ${durationSec} ثاني
     }
 
     const parsed = parseJsonSafe(outputText);
+    const rawBowType = String(parsed.bowType || '');
+    const bowType: BowType =
+      rawBowType === 'compound' || rawBowType === 'traditional'
+        ? rawBowType
+        : rawBowType === 'recurve'
+          ? rawBowType
+          : requestedBowType || 'recurve';
     const noArcherDetected = Boolean(parsed.noArcherDetected);
     const validLevels = ['ممتاز', 'جيد جداً', 'يحتاج تحسين', 'أساسيات تحتاج ضبط'] as const;
     const rawLevel = String(parsed.overallLevel || 'يحتاج تحسين');

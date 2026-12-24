@@ -37,10 +37,10 @@ import {
   loadSessionMediaBlob,
   saveSessionWithMedia,
 } from './utils/storage';
+import SAMPLE_ARCHER_IMAGE from './assets/images/archery_hero_guide_1798102998804.jpg';
 
 type AppTab = 'analyze' | 'camera' | 'history';
 
-const SAMPLE_ARCHER_IMAGE = '/src/assets/images/archery_hero_guide_1798102998804.jpg';
 const STORAGE_KEY = 'rased_alqaws_history_v1';
 const MAX_VIDEO_MB = 22;
 
@@ -199,7 +199,7 @@ export default function App() {
             mediaBase64,
             mimeType: uploadMime,
             mediaKind: payload.kind,
-            bowType,
+            bowType: 'auto',
             cameraAngle,
             durationSec,
           }),
@@ -211,6 +211,7 @@ export default function App() {
         }
 
         setResult(data);
+        setBowType(data.bowType);
         if (data.errors.length > 0) {
           setSelectedErrorId(data.errors[0].id);
         }
@@ -434,28 +435,8 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* Bow type & camera angle selectors */}
+                  {/* Camera angle selector - bow type is detected automatically */}
                   <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-                    <div>
-                      <span className="mb-2 block text-xs font-bold text-slate-600">نوع القوس</span>
-                      <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-                        {(['recurve', 'compound', 'traditional'] as BowType[]).map((bt) => (
-                          <button
-                            key={bt}
-                            type="button"
-                            onClick={() => setBowType(bt)}
-                            className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                              bowType === bt
-                                ? 'bg-white text-slate-900 shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {BOW_TYPE_LABELS[bt]}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
                     <div>
                       <span className="mb-2 block text-xs font-bold text-slate-600">زاوية التصوير</span>
                       <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
@@ -625,24 +606,7 @@ export default function App() {
             />
 
             {/* Quick settings below viewfinder */}
-            <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
-              <div>
-                <span className="mb-1.5 block text-xs font-bold text-slate-600">نوع القوس</span>
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-                  {(['recurve', 'compound', 'traditional'] as BowType[]).map((bt) => (
-                    <button
-                      key={bt}
-                      type="button"
-                      onClick={() => setBowType(bt)}
-                      className={`min-h-[38px] rounded-lg px-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                        bowType === bt ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                      }`}
-                    >
-                      {BOW_TYPE_LABELS[bt]}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4">
               <div>
                 <span className="mb-1.5 block text-xs font-bold text-slate-600">زاوية الكاميرا</span>
                 <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
