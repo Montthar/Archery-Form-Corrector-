@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0D7A5F" />
+  <g transform="translate(256, 256)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Target reticle rings (gold) -->
+    <circle r="168" stroke="#EAB308" stroke-width="10" stroke-opacity="0.88" />
+    <circle r="118" stroke="#EAB308" stroke-width="8" stroke-opacity="0.72" />
+    <circle r="66" stroke="#EAB308" stroke-width="7" stroke-opacity="0.65" />
+    <!-- Subtle crosshair ticks -->
+    <line x1="0" y1="-168" x2="0" y2="-134" stroke="#EAB308" stroke-width="8" />
+    <line x1="0" y1="134" x2="0" y2="168" stroke="#EAB308" stroke-width="8" />
+    <!-- Bow string -->
+    <line x1="-18" y1="-156" x2="-104" y2="0" stroke="#FFFFFF" stroke-width="10" />
+    <line x1="-18" y1="156" x2="-104" y2="0" stroke="#FFFFFF" stroke-width="10" />
+    <!-- Recurve bow limbs and riser -->
+    <path d="M -22 -172 C -10 -144, 64 -116, 86 -52 L 86 52 C 64 116, -10 144, -22 172" stroke="#FFFFFF" stroke-width="22" />
+    <rect x="70" y="-44" width="28" height="88" rx="8" fill="#FFFFFF" stroke="none" />
+    <!-- Arrow shaft -->
+    <line x1="-148" y1="0" x2="146" y2="0" stroke="#FFFFFF" stroke-width="16" />
+    <!-- Arrowhead -->
+    <polygon points="184,0 132,-26 142,0 132,26" fill="#FFFFFF" stroke="none" />
+    <!-- Fletching -->
+    <path d="M -118 0 L -150 -24 L -168 -24 L -138 0 Z" fill="#FFFFFF" stroke="none" />
+    <path d="M -118 0 L -150 24 L -168 24 L -138 0 Z" fill="#FFFFFF" stroke="none" />
+    <path d="M -92 0 L -120 -20 L -136 -20 L -110 0 Z" fill="#EAB308" stroke="none" />
+    <path d="M -92 0 L -120 20 L -136 20 L -110 0 Z" fill="#EAB308" stroke="none" />
+  </g>
+</svg>

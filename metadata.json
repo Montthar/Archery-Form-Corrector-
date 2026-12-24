@@ -1,0 +1,6 @@
+{
+  "name": "راصد القوس",
+  "description": "تطبيق تحليل أخطاء الرماية بالقوس والسهم من الصور والفيديو مع إشارات توضيحية مباشرة على الفيديو وتقرير تصحيحي مكتوب.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
